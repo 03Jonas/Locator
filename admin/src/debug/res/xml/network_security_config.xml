@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  debug：允许明文 HTTP，方便连局域网里的测试服务端；
+  同时信任内置的 Locator 自签 CA，这样也能直连线上 https://<SERVER_IP>:8443。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/locator_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

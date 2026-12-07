@@ -1,0 +1,8 @@
+# 复制为 local.properties 后填写（该文件不进版本库）
+#
+# Android SDK 路径
+sdk.dir=D\:\\Android\\Sdk
+#
+# 天地图浏览器端 Key（控制台：https://www.tianditu.gov.cn/center/development/developer）
+# 留空也能构建，App 会自动降级到 OSM 调试底图
+tianditu.key=

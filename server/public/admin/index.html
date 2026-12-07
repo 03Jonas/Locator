@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Locator · 授权后台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231F6FEB'/%3E%3Cpath d='M16 7c-3.9 0-7 3-7 6.8C9 19 16 25 16 25s7-6 7-11.2C23 10 19.9 7 16 7zm0 9.4a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+  <!-- 登录 -->
+  <div id="login" class="login hidden">
+    <form class="login-card" id="loginForm" autocomplete="off">
+      <div class="login-brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.8">
+            <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/>
+            <circle cx="12" cy="10" r="2.6"/>
+          </svg>
+        </div>
+        <div>
+          <div class="login-title">Locator 授权后台</div>
+          <div class="login-sub">卡密生成 · 套餐配置 · 用量看板</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="password">管理密码</label>
+        <input class="input" id="password" type="password" placeholder="请输入管理密码" autocomplete="current-password" required>
+      </div>
+
+      <div id="loginError" class="login-error hidden"></div>
+
+      <button class="btn primary block" type="submit" id="loginBtn">登 录</button>
+      <p class="login-note">仅限内部使用 · 密码在服务端 .env 的 ADMIN_PASSWORD 配置</p>
+    </form>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="app" class="layout hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="1.8">
+            <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/>
+            <circle cx="12" cy="10" r="2.6"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">Locator</div>
+          <div class="brand-sub">授权后台</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <a class="nav-item" href="#/dashboard" data-nav="dashboard">
+          <span class="nav-ico" data-icon="grid"></span>概览
+        </a>
+        <a class="nav-item" href="#/codes" data-nav="codes">
+          <span class="nav-ico" data-icon="key"></span>卡密管理
+        </a>
+        <a class="nav-item" href="#/plans" data-nav="plans">
+          <span class="nav-ico" data-icon="box"></span>套餐配置
+        </a>
+        <a class="nav-item" href="#/releases" data-nav="releases">
+          <span class="nav-ico" data-icon="download"></span>版本发布
+        </a>
+        <a class="nav-item" href="#/logs" data-nav="logs">
+          <span class="nav-ico" data-icon="list"></span>操作日志
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span class="pulse"></span>
+        <span id="healthText">服务运行中</span>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">概览</h1>
+          <p id="pageSub">卡密与授权状态一览</p>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn lg" data-action="refresh" title="刷新">
+            <span data-icon="refresh"></span>
+          </button>
+          <button class="btn sm" data-action="logout">退出登录</button>
+        </div>
+      </header>
+
+      <main id="view" class="view-root"></main>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

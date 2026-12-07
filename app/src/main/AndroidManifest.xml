@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+        ACCESS_MOCK_LOCATION：API 23 起已 deprecated（protectionLevel=signature），
+        声明它不会真的"拿到"权限，但系统「选择模拟位置信息应用」列表正是按这条声明筛选应用的。
+        没有这行 → 列表里根本看不到 Locator。切勿删除。
+    -->
+    <uses-permission
+        android:name="android.permission.ACCESS_MOCK_LOCATION"
+        tools:ignore="MockLocation,ProtectedPermissions" />
+
+    <!-- 定位权限：mock provider 自身也需要，且部分 ROM 要求 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- 前台服务：Android 14+ 必须声明类型对应权限 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- 悬浮摇杆 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!--
+        沙盒模式要把目标坐标写到 /sdcard/locator_target.conf，
+        供 Xposed 模块在目标 App 进程内读取。
+        Android 11+ 写公共目录根路径必须走 MANAGE_EXTERNAL_STORAGE（用户手动授权）。
+    -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <!--
+        Android 11+ 包可见性：沙盒模式要检测宿主编排与注入模块是否装了。
+        不声明 queries 的话 getPackageInfo 直接抛 NameNotFoundException，
+        界面上会误报「未安装」。
+    -->
+    <!-- 沙盒必须枚举全部已装应用，才能把它们加载进容器。
+         Android 11+ 的包可见性默认隐藏其他包，不加这条连应用列表都拿不到。 -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    <!-- 从沙盒内安装 APK（Bcore 的 installPackageAsUser 走 Storage 通道时使用） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <!-- 沙盒宿主需要读取其他 App 的 ApplicationInfo 与 APK 路径 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".LocatorApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Locator"
+        tools:targetApi="35">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Locator">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".core.mock.LocationPushService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <service
+            android:name=".overlay.JoystickService"
+            android:enabled="true"
+            android:exported="false" />
+
+    </application>
+
+</manifest>

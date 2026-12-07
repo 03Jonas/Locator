@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  线上强制 HTTPS，明文 HTTP 一律禁止。
+
+  信任链 = 系统 CA（天地图 / OSM 瓦片、IP 查询） + 内置的 Locator 自签 CA。
+  自签 CA 是没域名之前的过渡手段，证书只签给 <SERVER_IP> 这个 IP。
+
+  域名备案下来后：
+    1. 换成正式证书（Let's Encrypt / 腾讯云 SSL）
+    2. 删掉下面的 @raw/locator_ca 与 res/raw/locator_ca.pem
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/locator_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

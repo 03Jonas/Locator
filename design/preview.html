@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Locator · M1 UI 对齐稿</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background:#E8EBEF; padding:56px 40px 64px; display:flex; gap:56px;
+    justify-content:center; align-items:flex-start; min-height:100vh;
+  }
+  .col { display:flex; flex-direction:column; align-items:center; gap:18px; }
+  .label { font-size:13px; color:#6B7280; letter-spacing:.04em; font-weight:600; }
+  .phone {
+    width:390px; height:844px; background:#fff; border-radius:44px;
+    box-shadow:0 24px 60px rgba(16,24,40,.14), 0 2px 8px rgba(16,24,40,.06);
+    overflow:hidden; position:relative; border:1px solid #DDE3EA;
+  }
+  /* ---------- status bar ---------- */
+  .statusbar {
+    height:44px; display:flex; align-items:center; justify-content:space-between;
+    padding:0 26px; font-size:13.5px; font-weight:600; color:#12161C;
+    position:relative; z-index:20;
+  }
+  .sbi { display:flex; gap:5px; align-items:center; }
+  .bar { width:3px; background:#12161C; border-radius:1px; }
+  /* ---------- map ---------- */
+  .mapwrap { position:absolute; inset:0; }
+  .mapwrap svg { width:100%; height:100%; display:block; }
+  /* ---------- top search ---------- */
+  .topbar {
+    position:absolute; top:56px; left:16px; right:16px; z-index:15;
+    display:flex; gap:10px; align-items:center;
+  }
+  .search {
+    flex:1; height:48px; background:#fff; border-radius:16px;
+    display:flex; align-items:center; gap:10px; padding:0 16px;
+    box-shadow:0 4px 16px rgba(16,24,40,.10); border:1px solid #EAEDF2;
+  }
+  .search .ph { font-size:14.5px; color:#9AA3AF; }
+  .iconbtn {
+    width:48px; height:48px; background:#fff; border-radius:16px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 4px 16px rgba(16,24,40,.10); border:1px solid #EAEDF2;
+  }
+  /* ---------- running pill ---------- */
+  .runpill {
+    position:absolute; top:56px; left:50%; transform:translateX(-50%); z-index:16;
+    height:38px; padding:0 16px 0 12px; background:#0F172A; border-radius:19px;
+    display:flex; align-items:center; gap:9px; color:#fff; font-size:13px;
+    font-weight:600; box-shadow:0 6px 20px rgba(15,23,42,.28);
+  }
+  .dot { width:8px; height:8px; border-radius:50%; background:#22C55E; }
+  .pulse { animation:pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+  .mono { font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+  /* ---------- right rail ---------- */
+  .rail { position:absolute; right:16px; bottom:232px; display:flex; flex-direction:column; gap:10px; z-index:14; }
+  .railbtn {
+    width:44px; height:44px; background:#fff; border-radius:14px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 4px 14px rgba(16,24,40,.10); border:1px solid #EAEDF2;
+  }
+  /* ---------- bottom card ---------- */
+  .card {
+    position:absolute; left:12px; right:12px; bottom:12px; z-index:15;
+    background:#fff; border-radius:16px; padding:18px 18px 16px;
+    box-shadow:0 -2px 28px rgba(16,24,40,.12); border:1px solid #EAEDF2;
+  }
+  .row { display:flex; align-items:center; justify-content:space-between; }
+  .kicker { font-size:11.5px; color:#98A2B3; font-weight:600; letter-spacing:.06em; }
+  .coord { font-size:19px; font-weight:650; color:#12161C; margin-top:5px; letter-spacing:-.01em; }
+  .sub { font-size:12.5px; color:#8B94A3; margin-top:3px; }
+  .chips { display:flex; gap:8px; margin:12px 0 16px; }
+  .chip {
+    height:26px; padding:0 10px; border-radius:8px; background:#F3F5F8;
+    color:#5C6675; font-size:11.5px; font-weight:600; display:flex; align-items:center; gap:5px;
+  }
+  .btn {
+    height:50px; border-radius:16px; background:#1F6FEB; color:#fff;
+    font-size:15.5px; font-weight:650; display:flex; align-items:center; justify-content:center;
+    gap:8px; letter-spacing:.01em;
+  }
+  .btn.stop { background:#fff; color:#D92D20; border:1.5px solid #FDA29B; }
+  .btn.ghost { background:#F3F5F8; color:#344054; }
+  .divider { height:1px; background:#EFF2F6; margin:14px 0; }
+  .metric { display:flex; gap:0; }
+  .metric > div { flex:1; }
+  .m-v { font-size:15px; font-weight:650; color:#12161C; white-space:nowrap; }
+  .m-l { font-size:10.5px; color:#98A2B3; margin-top:3px; white-space:nowrap; }
+  /* ---------- joystick ---------- */
+  .stick {
+    position:absolute; right:22px; bottom:272px; width:96px; height:96px; border-radius:50%;
+    background:rgba(255,255,255,.72); backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.95); box-shadow:0 8px 24px rgba(16,24,40,.14);
+    z-index:14; display:flex; align-items:center; justify-content:center;
+  }
+  .stick .knob {
+    width:38px; height:38px; border-radius:50%; background:#1F6FEB;
+    box-shadow:0 4px 12px rgba(31,111,235,.40);
+  }
+  /* ---------- onboarding ---------- */
+  .ob { padding:0 20px; }
+  .ob h1 { font-size:25px; font-weight:700; color:#12161C; letter-spacing:-.02em; line-height:1.32; margin-top:26px; }
+  .ob p.lead { font-size:13.5px; color:#7A8494; line-height:1.6; margin-top:10px; }
+  .step {
+    background:#fff; border:1px solid #EAEDF2; border-radius:16px; padding:16px;
+    display:flex; gap:13px; margin-top:12px; align-items:flex-start;
+  }
+  .step.done { background:#F7FBF9; border-color:#D3EFE0; }
+  .num {
+    width:26px; height:26px; border-radius:9px; background:#EAF1FE; color:#1F6FEB;
+    font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .step.done .num { background:#DCF5E7; color:#0E9F6E; }
+  .step h3 { font-size:14.5px; font-weight:650; color:#12161C; }
+  .step .desc { font-size:12.5px; color:#8B94A3; line-height:1.55; margin-top:4px; }
+  .go {
+    font-size:12.5px; font-weight:650; color:#1F6FEB; padding:6px 0 0;
+  }
+  .step.done .go { color:#0E9F6E; }
+  .bottomfixed { position:absolute; left:12px; right:12px; bottom:12px; }
+  .note { position:absolute; left:20px; right:20px; bottom:86px; font-size:11.5px; color:#A3ABB8; line-height:1.6; }
+  /* ---------- activate ---------- */
+  .backbtn {
+    width:40px; height:40px; border-radius:12px; display:flex; align-items:center;
+    justify-content:center; margin-left:-6px;
+  }
+  .plans { display:flex; gap:10px; margin-top:20px; }
+  .plan {
+    flex:1; background:#fff; border:1px solid #E7EBF0; border-radius:16px; padding:12px;
+  }
+  .plan.hi { background:#F5F9FF; border:1.5px solid #1F6FEB; }
+  .plan .pname { font-size:12px; font-weight:650; color:#5C6675; }
+  .plan.hi .pname { color:#1F6FEB; }
+  .plan .pprice { display:flex; align-items:baseline; margin-top:6px; color:#12161C; }
+  .plan .pprice .cur { font-size:12px; font-weight:650; }
+  .plan .pprice .num { font-size:22px; font-weight:700; letter-spacing:-.02em; }
+  .plan .ptimes { font-size:12.5px; font-weight:500; color:#12161C; margin-top:8px; }
+  .plan .pdays { font-size:11px; color:#98A2B3; margin-top:1px; }
+  .field {
+    height:56px; background:#fff; border:1px solid #E7EBF0; border-radius:16px;
+    display:flex; align-items:center; padding:0 16px; margin-top:22px;
+    font-size:15px; color:#98A2B3;
+  }
+  .note2 { font-size:11.5px; color:#A3ABB8; line-height:1.6; margin-top:20px; }
+  /* ---------- toast ---------- */
+  .toast {
+    position:absolute; bottom:170px; left:50%; transform:translateX(-50%);
+    background:rgba(18,22,28,.9); color:#fff; font-size:12.5px; padding:10px 16px;
+    border-radius:10px; z-index:30;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 01 主界面 ============ -->
+<div class="col">
+  <div class="label">01 · 主界面（未启动）</div>
+  <div class="phone">
+    <div class="mapwrap">
+      <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+        <rect width="390" height="844" fill="#E9EEF3"/>
+        <!-- parks -->
+        <rect x="24" y="150" width="96" height="74" rx="8" fill="#DDEBDD"/>
+        <rect x="286" y="620" width="120" height="110" rx="10" fill="#DDEBDD"/>
+        <!-- water -->
+        <path d="M-10 520 C 70 500, 110 560, 190 545 S 320 500, 400 525 L 400 570 C 320 548, 190 592, 110 600 S 20 556, -10 566 Z" fill="#CFE3F2"/>
+        <!-- roads wide -->
+        <g stroke="#FFFFFF" stroke-linecap="round" fill="none">
+          <path d="M-20 250 L 410 218" stroke-width="15"/>
+          <path d="M-20 470 L 410 452" stroke-width="13"/>
+          <path d="M120 -20 L 156 864" stroke-width="13"/>
+          <path d="M300 -20 L 274 864" stroke-width="11"/>
+          <path d="M-20 690 L 410 668" stroke-width="11"/>
+        </g>
+        <!-- roads thin -->
+        <g stroke="#F7F9FB" stroke-linecap="round" fill="none">
+          <path d="M-20 340 L 410 322" stroke-width="6"/>
+          <path d="M-20 596 L 410 578" stroke-width="6"/>
+          <path d="M60 -20 L 78 864" stroke-width="6"/>
+          <path d="M208 -20 L 220 864" stroke-width="5"/>
+          <path d="M352 -20 L 340 864" stroke-width="5"/>
+        </g>
+        <!-- road casing -->
+        <g stroke="#DCE3EA" stroke-linecap="round" fill="none" opacity=".55">
+          <path d="M-20 250 L 410 218" stroke-width="17"/>
+          <path d="M120 -20 L 156 864" stroke-width="15"/>
+        </g>
+        <!-- blocks -->
+        <g fill="#E2E8EE" opacity=".7">
+          <rect x="172" y="262" width="34" height="26" rx="4"/>
+          <rect x="228" y="300" width="40" height="22" rx="4"/>
+          <rect x="90" y="360" width="44" height="30" rx="4"/>
+          <rect x="316" y="380" width="30" height="40" rx="4"/>
+          <rect x="180" y="620" width="36" height="24" rx="4"/>
+        </g>
+        <!-- center pin -->
+        <g transform="translate(195,430)">
+          <circle r="30" fill="#1F6FEB" opacity=".12"/>
+          <circle r="16" fill="#1F6FEB" opacity=".20"/>
+          <circle r="7.5" fill="#1F6FEB" stroke="#fff" stroke-width="3"/>
+        </g>
+        <!-- poi labels -->
+        <text x="140" y="196" font-size="9.5" fill="#93A0AE" font-family="system-ui" font-weight="600">朝阳公园</text>
+        <text x="252" y="640" font-size="9.5" fill="#93A0AE" font-family="system-ui" font-weight="600">团结湖</text>
+        <text x="30" y="486" font-size="9.5" fill="#93A0AE" font-family="system-ui" font-weight="600">工体北路</text>
+      </svg>
+    </div>
+
+    <div class="statusbar">
+      <span class="mono">9:41</span>
+      <div class="sbi">
+        <div class="bar" style="height:5px"></div>
+        <div class="bar" style="height:8px"></div>
+        <div class="bar" style="height:11px"></div>
+        <div class="bar" style="height:14px;opacity:.35"></div>
+        <svg width="22" height="11" viewBox="0 0 22 11" style="margin-left:4px"><rect x="0.5" y="0.5" width="18" height="10" rx="3" stroke="#12161C" fill="none" opacity=".5"/><rect x="2.5" y="2.5" width="12" height="6" rx="1.5" fill="#12161C"/><rect x="20" y="3.5" width="1.8" height="4" rx="1" fill="#12161C" opacity=".5"/></svg>
+      </div>
+    </div>
+
+    <div class="topbar">
+      <div class="search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+        <span class="ph">搜索地点或粘贴坐标</span>
+      </div>
+      <div class="iconbtn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 14 10 5 10-5"/></svg>
+      </div>
+    </div>
+
+    <div class="rail">
+      <div class="railbtn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="1.9" stroke-linecap="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      </div>
+      <div class="railbtn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="1.9" stroke-linecap="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="kicker">目标位置</div>
+          <div class="coord mono">39.90869, 116.39745</div>
+          <div class="sub">北京市东城区 · 天安门广场</div>
+        </div>
+        <div class="railbtn" style="box-shadow:none;border-color:#EFF2F6">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#667085" stroke-width="1.9" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </div>
+      </div>
+      <div class="chips">
+        <div class="chip">精度 5 m</div>
+        <div class="chip">间隔 1 s</div>
+        <div class="chip">GPS + 网络 + 融合</div>
+      </div>
+      <div class="btn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        开始模拟
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 02 模拟中 ============ -->
+<div class="col">
+  <div class="label">02 · 模拟中（运行态）</div>
+  <div class="phone">
+    <div class="mapwrap">
+      <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+        <rect width="390" height="844" fill="#E9EEF3"/>
+        <rect x="24" y="150" width="96" height="74" rx="8" fill="#DDEBDD"/>
+        <rect x="286" y="620" width="120" height="110" rx="10" fill="#DDEBDD"/>
+        <path d="M-10 520 C 70 500, 110 560, 190 545 S 320 500, 400 525 L 400 570 C 320 548, 190 592, 110 600 S 20 556, -10 566 Z" fill="#CFE3F2"/>
+        <g stroke="#FFFFFF" stroke-linecap="round" fill="none">
+          <path d="M-20 250 L 410 218" stroke-width="15"/>
+          <path d="M-20 470 L 410 452" stroke-width="13"/>
+          <path d="M120 -20 L 156 864" stroke-width="13"/>
+          <path d="M300 -20 L 274 864" stroke-width="11"/>
+          <path d="M-20 690 L 410 668" stroke-width="11"/>
+        </g>
+        <g stroke="#F7F9FB" stroke-linecap="round" fill="none">
+          <path d="M-20 340 L 410 322" stroke-width="6"/>
+          <path d="M-20 596 L 410 578" stroke-width="6"/>
+          <path d="M60 -20 L 78 864" stroke-width="6"/>
+          <path d="M208 -20 L 220 864" stroke-width="5"/>
+          <path d="M352 -20 L 340 864" stroke-width="5"/>
+        </g>
+        <g stroke="#DCE3EA" stroke-linecap="round" fill="none" opacity=".55">
+          <path d="M-20 250 L 410 218" stroke-width="17"/>
+          <path d="M120 -20 L 156 864" stroke-width="15"/>
+        </g>
+        <g fill="#E2E8EE" opacity=".7">
+          <rect x="172" y="262" width="34" height="26" rx="4"/>
+          <rect x="228" y="300" width="40" height="22" rx="4"/>
+          <rect x="90" y="360" width="44" height="30" rx="4"/>
+          <rect x="316" y="380" width="30" height="40" rx="4"/>
+          <rect x="180" y="620" width="36" height="24" rx="4"/>
+        </g>
+        <!-- trail -->
+        <path d="M120 560 C 150 520, 176 470, 195 430" stroke="#1F6FEB" stroke-width="4" fill="none" stroke-linecap="round" opacity=".35" stroke-dasharray="1 9"/>
+        <g transform="translate(195,430)">
+          <circle r="42" fill="#22C55E" opacity=".10"/>
+          <circle r="26" fill="#1F6FEB" opacity=".16"/>
+          <circle r="8" fill="#1F6FEB" stroke="#fff" stroke-width="3.5"/>
+          <circle r="8" fill="none" stroke="#1F6FEB" stroke-width="1.3" opacity=".5">
+            <animate attributeName="r" values="8;30" dur="2s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values=".5;0" dur="2s" repeatCount="indefinite"/>
+          </circle>
+        </g>
+        <text x="140" y="196" font-size="9.5" fill="#93A0AE" font-family="system-ui" font-weight="600">朝阳公园</text>
+        <text x="252" y="640" font-size="9.5" fill="#93A0AE" font-family="system-ui" font-weight="600">团结湖</text>
+      </svg>
+    </div>
+
+    <div class="statusbar">
+      <span class="mono">9:41</span>
+      <div class="sbi">
+        <div class="bar" style="height:5px"></div>
+        <div class="bar" style="height:8px"></div>
+        <div class="bar" style="height:11px"></div>
+        <div class="bar" style="height:14px;opacity:.35"></div>
+        <svg width="22" height="11" viewBox="0 0 22 11" style="margin-left:4px"><rect x="0.5" y="0.5" width="18" height="10" rx="3" stroke="#12161C" fill="none" opacity=".5"/><rect x="2.5" y="2.5" width="12" height="6" rx="1.5" fill="#12161C"/><rect x="20" y="3.5" width="1.8" height="4" rx="1" fill="#12161C" opacity=".5"/></svg>
+      </div>
+    </div>
+
+    <div class="runpill">
+      <span class="dot pulse"></span>
+      <span>模拟中</span>
+      <span class="mono" style="opacity:.55;font-weight:500">·</span>
+      <span class="mono" style="opacity:.85">00:12:37</span>
+    </div>
+
+    <div class="stick"><div class="knob"></div></div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="kicker">当前位置</div>
+          <div class="coord mono">39.90872, 116.39751</div>
+          <div class="sub">天安门广场 · 偏差 1.2 m</div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="metric">
+        <div><div class="m-v mono">0.0 km/h</div><div class="m-l">速度</div></div>
+        <div><div class="m-v mono">5 m</div><div class="m-l">精度</div></div>
+        <div><div class="m-v mono">3 / 3</div><div class="m-l">Provider</div></div>
+        <div><div class="m-v mono" style="color:#0E9F6E">正常</div><div class="m-l">状态</div></div>
+      </div>
+      <div style="height:14px"></div>
+      <div class="btn stop">停止模拟</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 03 授权引导 ============ -->
+<div class="col">
+  <div class="label">03 · 授权引导（首次启动）</div>
+  <div class="phone" style="background:#F7F8FA">
+    <div class="statusbar">
+      <span class="mono">9:41</span>
+      <div class="sbi">
+        <div class="bar" style="height:5px"></div>
+        <div class="bar" style="height:8px"></div>
+        <div class="bar" style="height:11px"></div>
+        <div class="bar" style="height:14px;opacity:.35"></div>
+        <svg width="22" height="11" viewBox="0 0 22 11" style="margin-left:4px"><rect x="0.5" y="0.5" width="18" height="10" rx="3" stroke="#12161C" fill="none" opacity=".5"/><rect x="2.5" y="2.5" width="12" height="6" rx="1.5" fill="#12161C"/><rect x="20" y="3.5" width="1.8" height="4" rx="1" fill="#12161C" opacity=".5"/></svg>
+      </div>
+    </div>
+    <div class="ob">
+      <h1>开始前，还需要<br>3 项系统配置</h1>
+      <p class="lead">Android 不允许应用自行开启模拟定位，需要你在系统设置中手动授权。全部只需做一次。</p>
+
+      <div class="step done">
+        <div class="num">1</div>
+        <div style="flex:1">
+          <h3>允许后台运行</h3>
+          <div class="desc">避免模拟被系统省电策略中断</div>
+        </div>
+        <div class="go">已开启</div>
+      </div>
+
+      <div class="step">
+        <div class="num">2</div>
+        <div style="flex:1">
+          <h3>选择模拟位置信息应用</h3>
+          <div class="desc">开发者选项 → 模拟位置信息应用 → 选择 Locator</div>
+        </div>
+        <div class="go">去设置</div>
+      </div>
+
+      <div class="step">
+        <div class="num">3</div>
+        <div style="flex:1">
+          <h3>允许显示在其他应用上层</h3>
+          <div class="desc">悬浮摇杆与状态浮层需要此权限</div>
+        </div>
+        <div class="go">去设置</div>
+      </div>
+
+      <div class="note">未找到「开发者选项」？<br>进入 设置 → 关于手机 → 连续点击「版本号」7 次即可解锁。</div>
+    </div>
+
+    <div class="bottomfixed">
+      <div class="btn" style="opacity:.45">完成配置（1/3）</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 04 卡密激活 ============ -->
+<div class="col">
+  <div class="label">04 · 卡密激活</div>
+  <div class="phone" style="background:#F7F8FA">
+    <div class="statusbar">
+      <span class="mono">9:41</span>
+      <div class="sbi">
+        <div class="bar" style="height:5px"></div>
+        <div class="bar" style="height:8px"></div>
+        <div class="bar" style="height:11px"></div>
+        <div class="bar" style="height:14px;opacity:.35"></div>
+        <svg width="22" height="11" viewBox="0 0 22 11" style="margin-left:4px"><rect x="0.5" y="0.5" width="18" height="10" rx="3" stroke="#12161C" fill="none" opacity=".5"/><rect x="2.5" y="2.5" width="12" height="6" rx="1.5" fill="#12161C"/><rect x="20" y="3.5" width="1.8" height="4" rx="1" fill="#12161C" opacity=".5"/></svg>
+      </div>
+    </div>
+
+    <div style="padding:0 20px">
+      <div style="height:8px"></div>
+      <div class="backbtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#12161C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18 9 12l6-6"/></svg>
+      </div>
+
+      <h1 style="font-size:26px;font-weight:700;color:#12161C;letter-spacing:-.02em;margin-top:14px">输入卡密</h1>
+      <p style="font-size:13px;color:#5C6675;line-height:1.55;margin-top:8px">每次启动模拟消耗 1 次。停止后 30 分钟内重新开始，不重复计次。</p>
+
+      <div class="plans">
+        <div class="plan">
+          <div class="pname">体验包</div>
+          <div class="pprice"><span class="cur">¥</span><span class="num">5</span></div>
+          <div class="ptimes">8 次</div>
+          <div class="pdays">7天</div>
+        </div>
+        <div class="plan hi">
+          <div class="pname">主力包</div>
+          <div class="pprice"><span class="cur">¥</span><span class="num">12</span></div>
+          <div class="ptimes">30 次</div>
+          <div class="pdays">30天</div>
+        </div>
+        <div class="plan">
+          <div class="pname">长期包</div>
+          <div class="pprice"><span class="cur">¥</span><span class="num">25</span></div>
+          <div class="ptimes">100 次</div>
+          <div class="pdays">365天</div>
+        </div>
+      </div>
+
+      <div class="field">LOC-XXXX-XXXX-XXXX</div>
+
+      <div style="height:16px"></div>
+      <div class="btn">激活</div>
+
+      <div class="note2">卡密由购买后获得，一码一设备。换机会消耗一次自助换绑机会。<br>遇到问题请联系客服并提供卡密后四位。</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

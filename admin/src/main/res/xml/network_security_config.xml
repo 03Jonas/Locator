@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  后台走 HTTPS，禁止明文，避免密码与 token 在公网裸奔。
+
+  信任链 = 系统 CA + 内置的 Locator 自签 CA（res/raw/locator_ca.pem）。
+  域名备案下来换成正式证书后，删掉 @raw/locator_ca 这一行即可。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/locator_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,19 @@
+{
+  "name": "locator-license",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Locator 授权与次数核销服务",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "gen": "node scripts/gen-codes.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "nodemailer": "^10.6.2"
+  }
+}

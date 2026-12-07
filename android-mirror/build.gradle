@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'top.niunaijun.android_mirror'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 26
+        targetSdk 30
+        consumerProguardFiles "consumer-rules.pro"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+        disable 'UnusedResources', 'RestrictedApi'
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation project(':Bcore:black-fake')
+    implementation "com.github.CodingGay.BlackReflection:core:1.1.2"
+    annotationProcessor "com.github.CodingGay.BlackReflection:compiler:1.1.2"
+}

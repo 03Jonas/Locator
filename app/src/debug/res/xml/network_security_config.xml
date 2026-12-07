@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  debug 专用：联调时服务端跑在开发机的局域网 IP 上，这个 IP 会随路由器 DHCP 变化，
+  不可能逐个写进白名单，所以 debug 包整体放开明文。
+  同时信任内置的 Locator 自签 CA，方便 debug 包直连线上 https://<SERVER_IP>:8443。
+  release 包用的是 app/src/main 下那份严格配置，线上仍然强制 HTTPS。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/locator_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
