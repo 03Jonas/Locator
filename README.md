@@ -508,6 +508,59 @@ LocatorLoc: getAllCellInfo masked
 adb shell setprop log.tag.LocatorLoc DEBUG
 ```
 
+### 0.7.4 修复（2026-12-07，vivo V2171A / Android 15 实测）
+
+Android 15 上暴露的三个问题，本轮全部修掉：
+
+1. **真根因：沙盒子进程把主进程的测试 provider 删了**。目标 App 在沙盒里每次拉起新进程（点评的 `:p0` / `:dppushservice` / `:push` 都算），都会跑一遍宿主 `LocatorApp.onCreate()`；里面的 `MockProviderController(this).cleanupStale()` 用的是新实例（`registered` 为空），于是把主进程刚注册的 gps / network / fused 三个 test provider 全部 `removeTestProvider`。之后主进程 `setTestProviderLocation` 每秒报 `xxx provider is not a test provider`，连续 5 次触发 `LocationPushService.shutdown()` → `clearTarget()` → 沙盒里 pattern 归零，点评随即退回真实定位。现在 `cleanupStale()` 只在宿主主进程执行（`Application.getProcessName() == packageName`）。
+2. **系统 mock 与沙盒通道解耦**：系统 mock 起不来、或推送连续失败时，只要沙盒里还有 App，就降级为「仅沙盒」继续跑，不再 `shutdown()` + `clearTarget()` 把沙盒配置一起带走。
+3. **定位请求按描述符找 listener**：`requestLocationUpdates` / `removeUpdates` 原来只认 `args[1]`，但 Android 12+ 的 AIDL 是 `(provider, minTime, minDistance, listener, pkg, tag)`，主流 SDK 的请求全被漏掉。现在扫参数里的 `android.location.ILocationListener`，并补了 `getCurrentLocation` 一次性取点注入。
+4. **点评认为没有定位权限，压根不请求定位**：`IPackageManagerProxy` 的 `checkPermission` / `checkSelfPermission` 对 `ACCESS_FINE/COARSE/BACKGROUND_LOCATION` 改为按宿主授权结果返回（虚拟包名在系统侧查不到）；`isProviderEnabledForUser` 不再只认 `gps`，`gps / network / fused / passive` 在模拟开启时都报可用；`isLocationEnabledForUser` 同样返回 `true`。
+5. **回调只走 `:black` 跨进程转发**：`requestLocationUpdates` 命中后，除注册服务端轮询外，还在目标进程内立即回一次坐标，并 1Hz 本地轮询（路线模式也能持续更新），`removeUpdates` 时停止。
+6. **地图页报「网络信号不好」**：宿主清单缺 `ACCESS_WIFI_STATE / CHANGE_WIFI_STATE / READ_PHONE_STATE`，高德/点评的网络状态检查在沙盒里按宿主 uid 查会得到 DENIED。已在 `AndroidManifest.xml` 补上（都是 normal 权限，装上即授予）。
+
+回归时看两行日志即可：
+
+```
+D/BLocationManager: isFakeLocationEnable pkg=com.dianping.v1 userId=0 pattern=1
+D/MockProvider: verify: providers=3 readable=3 accepted=3
+```
+
+**仍未解决（0.7.4 遗留）**：点评首页仍显示「上海」+「打开定位」横幅，地图页仍会出网络异常空态。实测点评主进程只反复调 `isProviderEnabled("gps")`，之后不再发起任何系统定位请求（`requestLocationUpdates` / `getLastKnownLocation` / `getCurrentLocation` 一次都没命中），说明它走的是美团自有的 WiFi/基站定位引擎，需要在沙盒侧伪造 `WifiManager.getScanResults` / `TelephonyManager.getCellLocation` 才能喂饱它，这条留到 0.7.5。
+
+### 0.7.5 调查：点评在沙盒里「点哪都闪回首页」（未闭环）
+
+现象：首页能进，点商户/分类/笔记一律闪一下回到首页。反编译点评（`base.apk` 13 个 dex）+ 真机日志定位到三层，前两层已修，第三层未解。
+
+跳转链路（`startActivityLocked` 日志可复现）：
+
+```
+startActivityLocked: ArbiterLoadingActivity
+onActivityCreated     → onFinishActivity     ← onCreate 里直接 finish
+onActivityResumed     → NovaMainActivity     ← 退回首页，~150ms 一轮
+```
+
+| 层 | 原因 | 状态 |
+|---|---|---|
+| Instrumentation 冲突 | 美团 `MTInstrumentation` 与 Bcore 的 `AppInstrumentation` 叠加，`Robust PatchProxy.isSupport` 取不到补丁数组，`Attempt to get length of null array` 刷屏 | **已消除**，NPE 归零 |
+| `intentKey` 校验 | 占位页 `h.b()` = `TextUtils.equals(e.b(ctx), intent.getStringExtra("intentKey"))`；`e.b()` 的值存在 CIPStorage（多进程共享存储），沙盒里各进程读不到同一份 → 各自生成 UUID → 永不相等 | **已补**：`RouterCompat.pinRouterKey()` 在 Application 创建前把 `com.sankuai.meituan.router.e` 的 `static volatile String` 钉成固定值；`ensureRouterKey()` 在 `ActivityStack` 补同一个值 |
+| `:k:i:r:` 路由标识 | 占位页拿 `intent.getStringExtra(":k:i:r:")` 找 `PageRouteHandler`，沙盒里该 extra 缺失 → `f.d(null)` 返回 null → `finish()` | **未解** |
+
+沙盒里实际收到的 extras（`ActivityStack` 临时打印所得）：
+
+```
+[router_refurl_key, com.meituan.weaver.ffp_trace_id, inner_jump, launchRefer,
+ cold_launch, log_event, router_page_from, m_intent_processed, d_intent_processed]
+intentKey=null  kir=null  changed=false  data=null
+```
+
+`router_page_from` 有值说明路由 API 走到了 `h.m()`，但写 `:k:i:r:` 的 `f.dispatch2PageRouteHandler()` 没走到。再往下是点评插件化容器/路由表的初始化，工作量不可控。
+
+顺带排除的两条路，避免重复投入：
+
+- **系统级 mock 对点评无效**。test provider 的位置带 `mock` 标志，系统层 `verify: providers=3 readable=3 accepted=3` 通过、`dumpsys location` 也是目标点，但点评整条链路 0 次定位请求（城市/附近全用本地缓存），且代码里有 `isFromMockProvider` 检测（`LightLocateManager`）。要骗过它只能靠沙盒在 `ILocationManager` 层替换。
+- **市面上的「考勤定位神器」不是第三条路**。反编译确认是天御加固（`com.tianyu.util.DtcLoader` + `com.stub.StubApp`，代码在 `assets/.jgapp`），资源为高德导航 SDK，本质仍是系统 mock + 原生运行，同样过不了点评的 mock 检测。
+
 ### 修过的内核 bug（上游遗留）
 
 | 位置 | 问题 | 修法 |
@@ -519,6 +572,7 @@ adb shell setprop log.tag.LocatorLoc DEBUG
 ### 已知限制
 
 - **权限弹窗显示宿主名**。沙盒内 App 请求权限时，系统弹窗写的是「Locator」，不是「大众点评」。
+- **目标 App 的次要进程可能读到 `pattern=0`**（如点评 `:dppushservice`）。定位请求发生在主进程，目前不影响结果，但多进程配置同步还需收口。
 - **包体积 50MB**（Bcore so + MapLibre）。
 - **release 需为 Bcore 加 keep 规则**，否则混淆后沙盒组件反射失败。
 - 钉钉 / 企业微信 / 飞书未适配，各有沙盒检测，需逐个验证。

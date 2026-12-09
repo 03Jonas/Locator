@@ -326,11 +326,21 @@ public class BLocationManagerService extends IBLocationManagerService.Stub imple
             while (locationListener.pingBinder()) {
                 IInterface iInterface = BRILocationListenerStub.get().asInterface(locationListener);
                 LocationRecord locationRecord = mLocationListeners.get(locationListener);
-                if (locationRecord == null)
+                if (locationRecord == null) {
+                    try {
+                        Thread.sleep(500);
+                    } catch (InterruptedException ignored) {
+                    }
                     continue;
+                }
                 BLocation location = getLocation(locationRecord.userId, locationRecord.packageName);
-                if (location == null)
+                if (location == null) {
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException ignored) {
+                    }
                     continue;
+                }
                 if (location.equals(lastLocation) && (System.currentTimeMillis() - l) < 3000) {
                     try {
                         Thread.sleep(1000);
@@ -340,6 +350,8 @@ public class BLocationManagerService extends IBLocationManagerService.Stub imple
                 }
                 lastLocation = location;
                 l = System.currentTimeMillis();
+                Slog.d("LocatorLoc", "service deliver pkg=" + locationRecord.packageName
+                        + " -> " + location.getLatitude() + "," + location.getLongitude());
                 BlackBoxCore.get().getHandler().post(() -> BRILocationListener.get(iInterface).onLocationChanged(location.convert2SystemLocation()));
             }
         });
@@ -376,8 +388,29 @@ public class BLocationManagerService extends IBLocationManagerService.Stub imple
         }
     }
 
-    public void loadConfig() {
-        Parcel parcel = Parcel.obtain();
+    private volatile long mLastConfMtime = -1;
+
+    /**
+     * 目标 App 的次要进程（点评的 :p2 跑美团 LBS）有时拿到的是本进程里一个空的
+     * BLocationManagerService 实例，getPattern 一律返回 0，虚拟定位就静默失效。
+     * 这里按配置文件 mtime 回读一次——所有沙盒进程同 uid，读得到同一份 fake_location.conf。
+     */
+    public synchronized void reloadIfChanged() {
+        try {
+            File conf = BEnvironment.getFakeLocationConf();
+            long mtime = conf.exists() ? conf.lastModified() : -1;
+            if (mtime == mLastConfMtime) {
+                return;
+            }
+            mLastConfMtime = mtime;
+            loadConfig();
+            Slog.d(TAG, "reloadIfChanged: mtime=" + mtime);
+        } catch (Throwable e) {
+            Slog.w(TAG, "reloadIfChanged failed: " + e.getMessage());
+        }
+    }
+
+    public void loadConfig() {        Parcel parcel = Parcel.obtain();
         InputStream is = null;
         try {
             File fakeLocationConf = BEnvironment.getFakeLocationConf();

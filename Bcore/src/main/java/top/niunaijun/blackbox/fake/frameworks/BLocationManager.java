@@ -8,6 +8,7 @@ import java.util.List;
 
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.system.ServiceManager;
+import top.niunaijun.blackbox.core.system.location.BLocationManagerService;
 import top.niunaijun.blackbox.core.system.location.IBLocationManagerService;
 import top.niunaijun.blackbox.entity.location.BCell;
 import top.niunaijun.blackbox.entity.location.BLocation;
@@ -52,11 +53,20 @@ public class BLocationManager extends BlackManager<IBLocationManagerService> {
 
     public int getPattern(int userId, String pkg) {
         try {
-            return getService().getPattern(userId, pkg);
-        } catch (RemoteException e) {
+            int pattern = getService().getPattern(userId, pkg);
+            if (pattern != CLOSE_MODE) {
+                return pattern;
+            }
+        } catch (Throwable e) {
             e.printStackTrace();
         }
-        return CLOSE_MODE;
+        // 次要进程可能持有空的本地服务实例，退回读同一份配置文件
+        try {
+            BLocationManagerService.get().reloadIfChanged();
+            return BLocationManagerService.get().getPattern(userId, pkg);
+        } catch (Throwable e) {
+            return CLOSE_MODE;
+        }
     }
 
     public void setCell(int userId, String pkg, BCell cell) {
@@ -239,11 +249,19 @@ public class BLocationManager extends BlackManager<IBLocationManagerService> {
 
     public BLocation getLocation(int userId, String pkg) {
         try {
-            return getService().getLocation(userId, pkg);
-        } catch (RemoteException e) {
+            BLocation location = getService().getLocation(userId, pkg);
+            if (location != null) {
+                return location;
+            }
+        } catch (Throwable e) {
             e.printStackTrace();
         }
-        return null;
+        try {
+            BLocationManagerService.get().reloadIfChanged();
+            return BLocationManagerService.get().getLocation(userId, pkg);
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     public void setGlobalLocation(BLocation location) {

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import java.text.Collator
 import java.util.Locale
+import com.locator.app.core.mock.MockState
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.entity.location.BLocation
 import top.niunaijun.blackbox.fake.frameworks.BLocationManager
@@ -224,6 +225,7 @@ object SandboxEngine {
 
     fun launch(pkg: String): Boolean =
         runCatching {
+            reapplyTargetIfSimulating()
             val component = cachedLaunchComponents[pkg]
             if (component != null) {
                 // 用系统解析到的真实入口，绕开 BlackBox 解析多入口 App 时选错 Activity 的问题
@@ -243,6 +245,26 @@ object SandboxEngine {
         }.getOrDefault(false)
 
     // ---------------- 虚拟定位 ----------------
+
+    /**
+     * 模拟进行中时，启动目标 App 前补一次下发。
+     *
+     * 宿主进程被系统回收后，`:black` 里的 BLocationManagerService 可能拿到空配置，
+     * 目标进程就会读到 pattern=0（真实位置）。只要服务在跑，这里把当前坐标重写一遍。
+     */
+    private fun reapplyTargetIfSimulating() {
+        if (!MockState.state.value.running) return
+        runCatching {
+            val mgr = BLocationManager.get()
+            val apps = listSandboxApps()
+            if (apps.isEmpty()) return@runCatching
+            if (apps.any { patternOf(it.pkg) != BLocationManager.CLOSE_MODE }) return@runCatching
+            val location = mgr.globalLocation ?: return@runCatching
+            mgr.setGlobalLocation(location)
+            apps.forEach { mgr.setPattern(USER, it.pkg, BLocationManager.GLOBAL_MODE) }
+            Log.i(TAG, "reapplyTarget lat=${location.latitude} lon=${location.longitude} apps=${apps.size}")
+        }.onFailure { Log.w(TAG, "reapplyTarget failed", it) }
+    }
 
     /** pkg 为 null 时对所有沙盒应用生效 */
     fun setTarget(lat: Double, lon: Double, pkg: String? = null) {

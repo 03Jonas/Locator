@@ -416,6 +416,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String packageName = (String) args[1];
             
             
+            if (isLocationPermission(permission)) {
+                return checkHostLocationPermission(permission, packageName, "checkPermission");
+            }
+            
             if (isAudioPermission(permission)) {
                 Slog.d(TAG, "SimpleAudioPermissionHook: Granting audio permission: " + permission + " to " + packageName);
                 return PackageManager.PERMISSION_GRANTED;
@@ -446,6 +450,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String packageName = (String) args[1];
             
             
+            if (isLocationPermission(permission)) {
+                return checkHostLocationPermission(permission, packageName, "checkSelfPermission");
+            }
+
             if (isAudioPermission(permission)) {
                 Slog.d(TAG, "CheckSelfPermission: Granting audio permission: " + permission + " to " + packageName);
                 return PackageManager.PERMISSION_GRANTED;
@@ -476,6 +484,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String packageName = (String) args[1];
             
             
+            if (isLocationPermission(permission)) {
+                return false;
+            }
+
             if (isAudioPermission(permission)) {
                 Slog.d(TAG, "ShouldShowRequestPermissionRationale: Not showing rationale for audio permission: " + permission);
                 return false;
@@ -526,6 +538,31 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     }
 
     
+    private static boolean isLocationPermission(String permission) {
+        if (permission == null) return false;
+        return permission.equals(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                || permission.equals(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                || permission.equals("android.permission.ACCESS_BACKGROUND_LOCATION");
+    }
+
+    /**
+     * 沙盒里 App 的包名是虚拟的，直接丢给系统 PM 查权限会得到「包名不属于该 uid」。
+     * 定位权限一律按宿主自己的授权结果返回——用户给 Locator 的定位权限就是给沙盒里 App 的。
+     */
+    private static int checkHostLocationPermission(String permission, String packageName, String tag) {
+        try {
+            android.content.Context ctx = BlackBoxCore.getContext();
+            if (ctx == null) return PackageManager.PERMISSION_DENIED;
+            int result = ctx.checkSelfPermission(permission);
+            Slog.d(TAG, tag + ": " + permission + " pkg=" + packageName
+                    + " host=" + ctx.getPackageName() + " -> " + result);
+            return result;
+        } catch (Throwable e) {
+            Slog.w(TAG, tag + ": location permission check failed: " + e.getMessage());
+            return PackageManager.PERMISSION_DENIED;
+        }
+    }
+
     private static boolean isStorageOrMediaPermission(String permission) {
         if (permission == null) return false;
         

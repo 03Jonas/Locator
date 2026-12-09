@@ -47,10 +47,27 @@ class LocatorApp : Application() {
         // HttpRequestImpl 的静态块依赖上面的初始化，所以只能放在它之后
         MapNetwork.install()
         // 服务被系统杀掉时 test provider 可能残留，让所有 app 一直读到旧模拟点。冷启动时清掉。
-        // 此刻服务尚未 start，registered 为空，不会误清正在运行的模拟。
-        MockProviderController(this).cleanupStale()
+        // 只能在宿主主进程做：沙盒里的目标 App 会以本 Application 再走一遍 onCreate，
+        // 子进程如果也执行 cleanup，会把主进程刚注册的 test provider 全部删掉，
+        // 表现就是「模拟中」但 push 一直报 provider is not a test provider。
+        if (isMainProcess()) {
+            MockProviderController(this).cleanupStale()
+        }
 
         selfCheck()
+    }
+
+    private fun isMainProcess(): Boolean {
+        val name = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            runCatching {
+                Class.forName("android.app.ActivityThread")
+                    .getMethod("currentProcessName")
+                    .invoke(null) as? String
+            }.getOrNull()
+        }
+        return name == null || name == packageName
     }
 
     /**

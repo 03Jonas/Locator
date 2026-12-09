@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -94,6 +95,9 @@ class LocationPushService : android.app.Service() {
     private var lastSandboxSync = 0L
     private var loopJob: Job? = null
 
+    /** 上次模拟目标，供进程被系统回收后恢复 */
+    private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
+
     companion object {
         private const val TAG = "PushService"
         private const val CHANNEL_ID = "locator_sim"
@@ -101,6 +105,14 @@ class LocationPushService : android.app.Service() {
         private const val TICK_MS = 1000L
         /** 沙盒坐标下发节流：路线移动时每 2s 同步一次即可 */
         private const val SANDBOX_SYNC_MS = 2000L
+
+        /** 模拟目标的持久化，避免 vivo 回收进程后 START_STICKY 空 Intent 被当成「停止」 */
+        private const val PREFS = "mock_state"
+        private const val KEY_LAT = "lat"
+        private const val KEY_LON = "lon"
+        private const val KEY_ROUTE = "route"
+        private const val KEY_SPEED = "speed"
+        private const val KEY_LOOP = "loop"
 
         const val ACTION_START = "com.locator.app.action.START"
         const val ACTION_START_ROUTE = "com.locator.app.action.START_ROUTE"
@@ -158,31 +170,90 @@ class LocationPushService : android.app.Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            shutdown()
-            return START_NOT_STICKY
-        }
-
-        if (intent?.action == ACTION_START_ROUTE) {
-            val points = RoutePoints.decode(intent.getStringExtra(EXTRA_ROUTE).orEmpty())
-            if (points.size < 2) {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                clearSavedTarget()
                 shutdown()
                 return START_NOT_STICKY
             }
-            val speed = intent.getDoubleExtra(EXTRA_SPEED, 5.0)
-            val loop = intent.getBooleanExtra(EXTRA_LOOP, false)
-            begin { engine.setRoute(points, speed, loop) }
-            return START_STICKY
+
+            ACTION_START_ROUTE -> {
+                val encoded = intent.getStringExtra(EXTRA_ROUTE).orEmpty()
+                val points = RoutePoints.decode(encoded)
+                if (points.size < 2) {
+                    clearSavedTarget()
+                    shutdown()
+                    return START_NOT_STICKY
+                }
+                val speed = intent.getDoubleExtra(EXTRA_SPEED, 5.0)
+                val loop = intent.getBooleanExtra(EXTRA_LOOP, false)
+                saveRoute(encoded, speed, loop)
+                begin { engine.setRoute(points, speed, loop) }
+                return START_STICKY
+            }
+
+            ACTION_START -> {
+                val lat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
+                val lon = intent.getDoubleExtra(EXTRA_LON, Double.NaN)
+                if (!lat.isNaN() && !lon.isNaN()) {
+                    saveStatic(lat, lon)
+                    begin { engine.setStatic(GeoPoint(lat, lon)) }
+                    return START_STICKY
+                }
+            }
         }
 
-        val lat = intent?.getDoubleExtra(EXTRA_LAT, Double.NaN) ?: Double.NaN
-        val lon = intent?.getDoubleExtra(EXTRA_LON, Double.NaN) ?: Double.NaN
-        if (lat.isNaN() || lon.isNaN()) {
-            shutdown()
-            return START_NOT_STICKY
+        // 系统回收进程后用 START_STICKY 拉起时 intent 为 null：恢复上次目标，
+        // 不能当成「用户停止」，否则会连带清掉沙盒配置，表现就是目标 App 读到真实位置。
+        if (restoreSavedTarget()) {
+            Log.i(TAG, "onStartCommand: 空 Intent，已从持久化目标恢复")
+            return START_STICKY
         }
-        begin { engine.setStatic(GeoPoint(lat, lon)) }
-        return START_STICKY
+        shutdown()
+        return START_NOT_STICKY
+    }
+
+    /** 从持久化里恢复上次的模拟目标；没有则返回 false */
+    private fun restoreSavedTarget(): Boolean {
+        runCatching {
+            prefs.getString(KEY_ROUTE, null)?.takeIf { it.isNotEmpty() }?.let { encoded ->
+                val points = RoutePoints.decode(encoded)
+                if (points.size >= 2) {
+                    val speed = (prefs.getString(KEY_SPEED, null)?.toDoubleOrNull()) ?: 5.0
+                    val loop = prefs.getBoolean(KEY_LOOP, false)
+                    begin { engine.setRoute(points, speed, loop) }
+                    return true
+                }
+            }
+            val lat = prefs.getString(KEY_LAT, null)?.toDoubleOrNull()
+            val lon = prefs.getString(KEY_LON, null)?.toDoubleOrNull()
+            if (lat != null && lon != null) {
+                begin { engine.setStatic(GeoPoint(lat, lon)) }
+                return true
+            }
+        }.onFailure { Log.w(TAG, "restoreSavedTarget failed", it) }
+        return false
+    }
+
+    private fun saveStatic(lat: Double, lon: Double) {
+        prefs.edit()
+            .remove(KEY_ROUTE).remove(KEY_SPEED).remove(KEY_LOOP)
+            .putString(KEY_LAT, lat.toString())
+            .putString(KEY_LON, lon.toString())
+            .apply()
+    }
+
+    private fun saveRoute(encoded: String, speed: Double, loop: Boolean) {
+        prefs.edit()
+            .remove(KEY_LAT).remove(KEY_LON)
+            .putString(KEY_ROUTE, encoded)
+            .putString(KEY_SPEED, speed.toString())
+            .putBoolean(KEY_LOOP, loop)
+            .apply()
+    }
+
+    private fun clearSavedTarget() {
+        prefs.edit().clear().apply()
     }
 
     /**
@@ -215,35 +286,47 @@ class LocationPushService : android.app.Service() {
 
         loopJob = scope.launch {
             try {
+                sandboxApps = runCatching { SandboxEngine.listSandboxApps().size }.getOrDefault(0)
                 if (!controller.hasLocationPermission()) {
                     MockState.onError("缺少定位权限：请允许 Locator 使用精确位置后重新开始模拟")
                     shutdown()
                     return@launch
                 }
-                val count = controller.register()
-                val first = engine.tick(0)
-                val written = first?.let { controller.push(it) } ?: 0
-                if (written == 0) {
-                    MockState.onError("系统拒绝写入模拟位置：请确认开发者选项中的模拟位置应用仍是 Locator")
-                    shutdown()
-                    return@launch
+
+                // 系统 mock 与沙盒虚拟定位是两条独立通道：系统 mock 挂了不该连带清掉沙盒配置，
+                // 否则目标 App 会瞬间退回真实位置（vivo 上被子进程误删 provider 时就这样）。
+                var systemMockOk = true
+                var providers = 0
+                var first: SimLocation? = null
+                try {
+                    providers = controller.register()
+                    first = engine.tick(0)
+                    val written = first?.let { controller.push(it) } ?: 0
+                    if (written == 0) {
+                        throw IllegalStateException("系统拒绝写入模拟位置：请确认开发者选项中的模拟位置应用仍是 Locator")
+                    }
+                    val accepted = first?.let { controller.verify(it) } ?: 0
+                    if (accepted == 0) {
+                        throw IllegalStateException("系统未采纳模拟位置：请检查是否开启了模糊定位，并把 Locator 加入后台白名单后重试")
+                    }
+                    // accepted == -1：国产 ROM 上读不回位置（测试 provider 不写缓存），
+                    // 无法自检不等于失败，继续推送，由用户端 App 的实际表现判断
+                    if (accepted < 0) {
+                        Log.i("MockProvider", "无法回读系统位置，跳过自检继续模拟（providers=$providers）")
+                    }
+                } catch (e: Throwable) {
+                    if (e is CancellationException) throw e
+                    if (sandboxApps == 0) {
+                        MockState.onError(e.message ?: "模拟启动失败")
+                        shutdown()
+                        return@launch
+                    }
+                    systemMockOk = false
+                    runCatching { controller.unregister() }
+                    Log.w(TAG, "系统 mock 不可用，降级为仅沙盒模式：${e.message}")
                 }
-                val accepted = first?.let { controller.verify(it) } ?: 0
-                if (accepted == 0) {
-                    MockState.onError("系统未采纳模拟位置：请检查是否开启了模糊定位，并把 Locator 加入后台白名单后重试")
-                    shutdown()
-                    return@launch
-                }
-                // accepted == -1：国产 ROM 上读不回位置（测试 provider 不写缓存），
-                // 无法自检不等于失败，继续推送，由用户端 App 的实际表现判断
-                if (accepted < 0) {
-                    android.util.Log.i(
-                        "MockProvider",
-                        "无法回读系统位置，跳过自检继续模拟（providers=$count）"
-                    )
-                }
-                MockState.onStarted(count, first)
-                sandboxApps = runCatching { SandboxEngine.listSandboxApps().size }.getOrDefault(0)
+
+                MockState.onStarted(if (systemMockOk) providers else 0, first)
                 first?.let { syncSandbox(it.lat, it.lon, force = true) }
 
                 var lastTick = SystemClock.elapsedRealtime()
@@ -254,18 +337,26 @@ class LocationPushService : android.app.Service() {
                     val dt = (now - lastTick).coerceIn(100L, 5000L)
                     lastTick = now
                     val loc = engine.tick(dt) ?: continue
-                    if (controller.push(loc) == 0) {
-                        failStreak++
-                        if (failStreak >= 5) {
-                            MockState.onError("模拟位置连续写入失败，已停止：检查省电策略是否冻结了 Locator")
-                            shutdown()
-                            break
+
+                    if (systemMockOk) {
+                        if (controller.push(loc) == 0) {
+                            failStreak++
+                            if (failStreak >= 5) {
+                                if (sandboxApps == 0) {
+                                    MockState.onError("模拟位置连续写入失败，已停止：检查省电策略是否冻结了 Locator")
+                                    shutdown()
+                                    break
+                                }
+                                systemMockOk = false
+                                runCatching { controller.unregister() }
+                                Log.w(TAG, "push 连续失败，降级为仅沙盒模式")
+                            }
+                            continue
                         }
-                    } else {
                         failStreak = 0
-                        MockState.onTick(loc)
-                        syncSandbox(loc.lat, loc.lon)
                     }
+                    MockState.onTick(loc)
+                    syncSandbox(loc.lat, loc.lon)
                 }
             } catch (e: CancellationException) {
                 // 用户点「停止模拟」会 cancel 本协程，不能当成启动失败
@@ -291,13 +382,17 @@ class LocationPushService : android.app.Service() {
         runCatching { SandboxEngine.setTarget(lat, lon) }
     }
 
-    private fun shutdown() {
+    /**
+     * @param clearSandbox 只有「用户主动停止 / 启动失败」才清沙盒配置；
+     *                     进程被系统回收走 onDestroy/空 Intent 恢复时不能清，
+     *                     否则目标 App 会立刻退回真实位置。
+     */
+    private fun shutdown(clearSandbox: Boolean = true) {
         loopJob?.cancel()
         loopJob = null
         runCatching { controller.unregister() }
         engine.stop()
-        // 停止模拟时一并关掉沙盒虚拟定位，否则目标 App 会一直停在最后一个坐标
-        if (sandboxApps > 0) runCatching { SandboxEngine.clearTarget() }
+        if (clearSandbox && sandboxApps > 0) runCatching { SandboxEngine.clearTarget() }
         sandboxApps = 0
         lastSandboxSync = 0L
         MockState.onStopped()
@@ -308,6 +403,7 @@ class LocationPushService : android.app.Service() {
     override fun onDestroy() {
         loopJob?.cancel()
         runCatching { controller.unregister() }
+        // 系统回收（非用户停止）时保留沙盒配置，重启后由 START_STICKY 恢复
         MockState.onStopped()
         scope.cancel()
         super.onDestroy()

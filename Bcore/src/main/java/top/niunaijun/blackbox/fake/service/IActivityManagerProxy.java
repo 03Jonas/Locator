@@ -783,6 +783,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     || permission.equals(Manifest.permission.SEND_SMS)) {
                 return PackageManager.PERMISSION_GRANTED;
             }
+
+            // 定位 / 网络状态：不走系统校验。
+            // 虚拟包名 + 宿主 uid 的 AttributionSource 在 Android 14/15 上会被系统判为非法，
+            // 结果就是点评这类 App 认为「没有定位权限 / 网络不可用」。
+            if (isLocationPermission(permission) || isNetworkStatePermission(permission)) {
+                int result = BlackBoxCore.getContext().checkSelfPermission(permission);
+                Slog.d(TAG, "ActivityManager checkPermission: " + permission + " -> " + result);
+                return result;
+            }
             
             
             if (isAudioPermission(permission)) {
@@ -801,6 +810,21 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     }
 
     
+    private static boolean isLocationPermission(String permission) {
+        if (permission == null) return false;
+        return permission.equals(Manifest.permission.ACCESS_FINE_LOCATION)
+                || permission.equals(Manifest.permission.ACCESS_COARSE_LOCATION)
+                || permission.equals("android.permission.ACCESS_BACKGROUND_LOCATION");
+    }
+
+    /** 高德/点评判断网络是否可用时会查这几项 */
+    private static boolean isNetworkStatePermission(String permission) {
+        if (permission == null) return false;
+        return permission.equals(Manifest.permission.ACCESS_NETWORK_STATE)
+                || permission.equals(Manifest.permission.ACCESS_WIFI_STATE)
+                || permission.equals(Manifest.permission.CHANGE_WIFI_STATE);
+    }
+
     private static boolean isAudioPermission(String permission) {
         if (permission == null) return false;
         return permission.equals(Manifest.permission.RECORD_AUDIO)

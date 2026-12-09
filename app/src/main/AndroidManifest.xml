@@ -6,6 +6,15 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--
+        高德地图/定位 SDK 在沙盒里会查这几项"网络状态"权限：
+        宿主没声明 → 目标 App 查到 DENIED → 地图页直接报「网络信号不好」。
+        都是 normal 级权限，装上即授予。
+    -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <!--
         ACCESS_MOCK_LOCATION：API 23 起已 deprecated（protectionLevel=signature），
         声明它不会真的"拿到"权限，但系统「选择模拟位置信息应用」列表正是按这条声明筛选应用的。
         没有这行 → 列表里根本看不到 Locator。切勿删除。

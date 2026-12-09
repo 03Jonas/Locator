@@ -104,20 +104,9 @@ public class ActivityStack {
             return 0;
         }
         Log.d(TAG, "startActivityLocked : " + resolveInfo.activityInfo);
-        // 诊断美团系路由：intentKey 是页面跳转的校验字段，值对不上就会被占位页直接 finish
-        Bundle dbgExtras = intent.getExtras();
-        if (dbgExtras != null) {
-            Log.d(TAG, "  keys=" + new java.util.HashSet<>(dbgExtras.keySet())
-                    + " intentKey=" + dbgExtras.getString("intentKey")
-                    + " kir=" + dbgExtras.getString(":k:i:r:")
-                    + " changed=" + dbgExtras.getBoolean("componentChanged")
-                    + " data=" + intent.getData()
-                    + " action=" + intent.getAction());
-        } else {
-            Log.d(TAG, "  extras=null data=" + intent.getData() + " action=" + intent.getAction());
-        }
         // 沙盒里美团路由的 intentKey 校验字段没有写进 intent，占位页会直接 finish，
         // 表现是点任何入口都闪一下回首页。这里补上固定值（与 RouterCompat 钉住的一致）。
+        // 注意：只解决了校验这一环，路由标识 :k:i:r: 仍然缺失，跳转仍失败，详见 README。
         if (RouterCompat.isMeituanFamily(intent.getComponent() == null ? null
                 : intent.getComponent().getPackageName())) {
             RouterCompat.ensureRouterKey(intent);
