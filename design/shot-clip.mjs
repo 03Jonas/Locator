@@ -46,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const login = await fetch(`${BASE}/v1/admin/login`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ password: process.env.ADMIN_PASSWORD || '<removed-default-pwd>' })
+  body: JSON.stringify({ password: process.env.ADMIN_PASSWORD })
 }).then((r) => r.json());
 
 const { targetId } = await send('Target.createTarget', { url: 'about:blank' });

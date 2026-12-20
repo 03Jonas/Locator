@@ -19,8 +19,10 @@ import { badRequest, conflict, notFound, HttpError } from './http-error.js';
 import { buildRecords, resolveCode, toCsv } from './code-utils.js';
 import { rateLimit } from './rate-limit.js';
 
-export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '<removed-default-pwd>';
-export const ADMIN_USING_DEFAULT = !process.env.ADMIN_PASSWORD;
+// 未设置 ADMIN_PASSWORD 时随机生成（仅当次进程有效），启动日志会打印一次；生产必须在 .env 显式设置
+export const ADMIN_USING_DEFAULT = !String(process.env.ADMIN_PASSWORD || '').trim();
+export const ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || '').trim()
+  || crypto.randomBytes(12).toString('base64url');
 
 /**
  * 密码指纹，写进 token 并在每次鉴权时比对。

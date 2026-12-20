@@ -1,7 +1,10 @@
 # 复制为 local.properties 后填写（该文件不进版本库）
 #
-# Android SDK 路径
-sdk.dir=D\:\\Android\\Sdk
+# Android SDK 路径（示例，改成你本机的 SDK 目录）
+sdk.dir=C\:\\Android\\Sdk
+#
+# 服务端地址（admin 后台 App 首次启动预填；App 另可在 login 页修改）：
+# server.releaseUrl=https://license.example.com:8443
 #
 # 天地图浏览器端 Key（控制台：https://www.tianditu.gov.cn/center/development/developer）
 # 留空也能构建，App 会自动降级到 OSM 调试底图

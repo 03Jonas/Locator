@@ -8,7 +8,7 @@
 | 项 | 值 |
 |---|---|
 | 产品 | 腾讯云轻量应用服务器（Lighthouse） |
-| 实例 | `<INSTANCE_ID>` / Node.js-jKXp / 广州六区 |
+| 实例 | `<INSTANCE_ID>` / 广州六区 |
 | 规格 | 2C / 2G / 40G SSD，到期 2027-01-02 |
 | 系统 | OpenCloudOS 9.2 |
 | 公网 IP | <SERVER_IP> |

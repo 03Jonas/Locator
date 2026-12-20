@@ -21,3 +21,11 @@ server/.env
 server/data/
 server/.deploy.local.env
 .deploy/
+
+# 本地工具数据、日志、构建产物与临时截图（不应入库）
+.workbuddy/
+.aidl-bak/
+*.log
+/dist/
+design/shots/tmp-*.png
+.env

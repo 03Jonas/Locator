@@ -126,7 +126,7 @@ fun LoginScreen(onLoggedIn: (usingDefaultPassword: Boolean) -> Unit) {
             label = "服务器地址",
             value = baseUrl,
             onValueChange = { baseUrl = it },
-            placeholder = "<SERVER_IP>:8443"
+            placeholder = "license.example.com:8443"
         )
         Spacer(Modifier.height(4.dp))
         Text(

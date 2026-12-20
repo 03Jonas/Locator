@@ -12,8 +12,9 @@ REM     adb reverse tcp:8787 tcp:8787
 REM 再把 App 的服务地址当成 127.0.0.1 用是不行的（base 已写死局域网 IP），
 REM 这种情况请改用 server.host=127.0.0.1 重新编译。
 setlocal
-set "JAVA_HOME=C:\dev\tools\jdk-17.0.21.1+2"
-set "ADB=C:\Android\Sdk\platform-tools\adb.exe"
+if not defined JAVA_HOME set "JAVA_HOME=C:\Program Files\Java\jdk-17"
+if not defined ANDROID_HOME set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
+set "ADB=%ANDROID_HOME%\platform-tools\adb.exe"
 
 cd /d "%~dp0.."
 

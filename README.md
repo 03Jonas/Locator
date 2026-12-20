@@ -22,7 +22,7 @@ Android 位置模拟工具（免 root，官方 Mock Provider 路线）。面向�
 | 可选邮箱账号（绑定 / 换机找回） | ✅ 真机验证（找回不计换绑） |
 | 接口分级限流 + 上游预算 | ✅ |
 | release 签名与混淆包 | ✅ 已出包，真机激活通过 |
-| 线上授权服务 | ✅ 腾讯云轻量，`https://<SERVER_IP>:8443`（自签证书，见 [docs/DEPLOY.md](docs/DEPLOY.md)） |
+| 授权服务 | ✅ 自建 Node 服务（Nginx + 自签 HTTPS，部署见 [docs/DEPLOY.md](docs/DEPLOY.md)；地址在 `local.properties` 配置） |
 | 卡密激活页（客户端） | ✅ |
 | 网页授权后台（发卡 / 套餐 / 日志） | ✅ |
 | 地名搜索（服务端代理 + 逆地理） | ✅ 真机验证 |
@@ -34,12 +34,12 @@ Android 位置模拟工具（免 root，官方 Mock Provider 路线）。面向�
 
 ## 环境要求
 
-| 项 | 版本 | 本机实际位置 |
+| 项 | 版本 | 参考位置（示例） |
 |---|---|---|
-| JDK | **17**（AGP 8.7.3 上限 JDK 22） | `C:\dev\tools\jdk-17.0.21.1+2` |
-| Android Studio | 2026.2.2（自带 JBR 25） | `C:\Program Files\Android\Android Studio` |
+| JDK | **17**（AGP 8.7.3 上限 JDK 22） | `C:\dev\jdk-17` |
+| Android Studio | 2026.2.2（自带 JBR 25） | 默认安装目录 |
 | Android SDK | Platform 35 + Build-Tools 35.0.0 + platform-tools | `C:\Android\Sdk` |
-| Gradle | 8.9（wrapper 已生成） | `C:\dev\tools\gradle-8.9` |
+| Gradle | 8.9（wrapper 已生成） | 无需单独安装 |
 | Kotlin | **2.2.21** | 见下方说明 |
 | KSP | 2.2.21-2.0.5 | — |
 | Room | **2.8.5** | 见下方说明 |
@@ -71,7 +71,7 @@ Studio 仍然用 JBR 25 启动（它自己的要求），但把构建交给 JDK 
 
 ### 首次打开
 
-1. Studio 首次启动若要求选 SDK，选 **Use existing** 指向 `C:\Android\Sdk`，不要让它重新下载。
+1. Studio 首次启动若要求选 SDK，选 **Use existing** 指向你本机的 Android SDK 目录，不要让它重新下载。
 2. `File → Open` → 选本目录。`local.properties` 已写好 `sdk.dir`。
 3. Sync 完直接 Run。无需配置 Gradle JDK。
 
@@ -136,7 +136,7 @@ Locator/
 ├─ hookmod/      Xposed 定位注入模块，配合沙盒作用于目标 App
 ├─ server/       授权与计次服务（Node）+ 网页后台
 ├─ design/       视觉稿、后台截图、截图脚本
-└─ docs/         定价分析、M0 检查清单、进度清单（`PROGRESS.md`）
+└─ docs/         部署指南（DEPLOY.md）、M0 检查清单
 ```
 
 ### admin（手机后台 App）
@@ -254,7 +254,7 @@ server.releaseUrl=https://你的域名/v1
 cd server && npm install && npm start
 ```
 
-启动后打开 `http://127.0.0.1:8787/admin/` 进后台发卡，默认密码 `<removed-default-pwd>`（上线前必须在 `.env` 改 `ADMIN_PASSWORD`）。
+启动后打开 `http://127.0.0.1:8787/admin/` 进后台发卡。管理密码由 `.env` 的 `ADMIN_PASSWORD` 指定；未设置时启动日志会随机生成并打印一次（每次重启变化）。
 
 客户端地址在 `app/build.gradle.kts` 的 `LICENSE_BASE_URL`：
 - debug 为 `http://<开发机局域网IP>:8787/v1`，**编译时自动探测**本机 IPv4

@@ -6,7 +6,8 @@
  */
 const CDP = process.env.CDP || 'http://127.0.0.1:9333';
 const BASE = process.env.ADMIN_BASE || 'http://127.0.0.1:8787';
-const PASSWORD = process.env.ADMIN_PASSWORD || '<removed-default-pwd>';
+if (!process.env.ADMIN_PASSWORD) throw new Error('请设置 ADMIN_PASSWORD 环境变量（与服务端 .env 一致）');
+const PASSWORD = process.env.ADMIN_PASSWORD;
 
 const version = await fetch(`${CDP}/json/version`).then((r) => r.json());
 const ws = new WebSocket(version.webSocketDebuggerUrl);

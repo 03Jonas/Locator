@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { router } from './routes.js';
-import { router as adminRouter, ADMIN_USING_DEFAULT } from './admin.js';
+import { router as adminRouter, ADMIN_USING_DEFAULT, ADMIN_PASSWORD } from './admin.js';
 import * as store from './store.js';
 import * as plans from './plans.js';
 import * as accounts from './accounts.js';
@@ -135,6 +135,6 @@ app.listen(PORT, BIND, () => {
     console.warn('[server] ALLOW_DEV_CODE=1：验证码会直接回给请求方，任何人都能登录任意邮箱！');
   }
   if (ADMIN_USING_DEFAULT) {
-    console.warn('[server] 当前使用默认后台密码 <removed-default-pwd>，上线前必须在 .env 设置 ADMIN_PASSWORD');
+    console.warn(`[server] 未设置 ADMIN_PASSWORD，本次启动使用随机后台密码：${ADMIN_PASSWORD}（重启会变化；上线前必须在 .env 设置 ADMIN_PASSWORD）`);
   }
 });

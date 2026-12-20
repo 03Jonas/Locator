@@ -63,8 +63,9 @@ android {
 
         vectorDrawables { useSupportLibrary = true }
 
-        // 首次启动预填的服务器地址（登录页可改）
-        buildConfigField("String", "DEFAULT_BASE_URL", "\"https://<SERVER_IP>:8443\"")
+        // 首次启动预填的服务器地址（登录页可改）：优先 local.properties 的 server.releaseUrl
+        val defaultBase = localProps.getProperty("server.releaseUrl").orEmpty().trim().ifEmpty { "https://license.example.com:8443" }
+        buildConfigField("String", "DEFAULT_BASE_URL", "\"$defaultBase\"")
     }
 
     signingConfigs {
